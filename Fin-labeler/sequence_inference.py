@@ -189,6 +189,7 @@ tokenizer = None
 model = None
 device = None
 
+# ====================以上是工程化专业版，以下是上面代码的核心逻辑提取版====================
 
 def infer_batch_sequencecls(texts):
     """
@@ -200,10 +201,13 @@ def infer_batch_sequencecls(texts):
     input_ids = inputs['input_ids'].to(device)
     attention_mask = inputs['attention_mask'].to(device)
     with torch.no_grad():
+        # 分类的logit结果
         logits = model(**inputs).logits
         softmax_probs = F.softmax(logits, dim=-1)
         # BERT中的第一个记（[CLS]）的索引为0
         cls_index = 0
+
+        # 获取向量
         # 获取BERT模型的输出
         outputs = model(input_ids, attention_mask=attention_mask, output_hidden_states=True)
         # 获取第n层的隐藏状态
@@ -224,7 +228,7 @@ def main():
     """
     global tokenizer, model, device
     
-    modelpath = ""  
+    modelpath = "./classifier_models/FinBERT2-base_SC_2"  
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(device)
     tokenizer = BertTokenizer.from_pretrained(modelpath)

@@ -27,6 +27,7 @@ DEFAULT_TEXT_SEPARATOR = "    "
 DEFAULT_ENCODING = "utf-8"
 
 
+# 数据模版
 @dataclass
 class TextLabelRecord:
     """Data structure for text-label pairs."""
@@ -175,11 +176,12 @@ class SentimentDatasetFromTxt(Dataset):
 
 class SentimentDatasetFromCSV(Dataset):
     """
+    数据清晰、可靠性（装进类）、最后实现拥有getitem的dataset（服务Dataloader）
     Dataset class for loading sentiment analysis data from CSV files.
     
     The CSV file should have 'text' and 'label' columns.
     """
-    
+
     def __init__(self, csv_path: Union[str, Path]):
         """
         Initialize the dataset.
@@ -202,12 +204,14 @@ class SentimentDatasetFromCSV(Dataset):
             raise ValueError(f"Failed to read CSV file: {e}")
             
         # Validate required columns
+        # 必要的列是否齐了
         required_columns = {'text', 'label'}
         if not required_columns.issubset(self.df.columns):
             missing = required_columns - set(self.df.columns)
             raise ValueError(f"Missing required columns: {missing}")
         
         # Remove rows with missing values
+        # 删掉标签为空或者文本为空的行，并记录删除了多少行
         initial_size = len(self.df)
         self.df = self.df.dropna(subset=['text', 'label'])
         final_size = len(self.df)
@@ -215,9 +219,13 @@ class SentimentDatasetFromCSV(Dataset):
         if initial_size != final_size:
             logger.warning(f"Removed {initial_size - final_size} rows with missing values")
         
+        # 转成tolist方便后续处理。
         self.texts = self.df['text'].tolist()
         self.labels = self.df['label'].tolist()
         self.records = [
+            # 变成：[TextLabelRecord(...) ...]，可以
+            # 就是一行代码，只是为了美观拆开两行而已
+            # zip：匹配打包成元组
             TextLabelRecord(text, label) 
             for text, label in zip(self.texts, self.labels)
         ]
@@ -234,12 +242,18 @@ class SentimentDatasetFromCSV(Dataset):
             raise IndexError(f"Index {idx} out of range for dataset of size {len(self.records)}")
         return self.records[idx]
     
+    # 看DEFAULT_SENTIMENT_LABELS即可
     def get_label_mappings(self) -> Tuple[Dict[str, int], Dict[int, str]]:
         """
         Get label-to-ID and ID-to-label mappings for sentiment analysis.
         
         Returns:
             Tuple of (label2id, id2label) dictionaries
+
+        例子：
+        id2label = { 数字: 文字 }
+        label2id = { 文字: 数字 }
+
         """
         id2label = DEFAULT_SENTIMENT_LABELS.copy()
         label2id = {label: id_ for id_, label in id2label.items()}
@@ -247,7 +261,7 @@ class SentimentDatasetFromCSV(Dataset):
         logger.info(f"Using default sentiment label mappings: {id2label}")
         return label2id, id2label
 
-
+# 处理一个batch数据（from Dataloader）：从原始数据变成可以输入到模型的batch格式
 class SentimentDataCollator:
     """
     Data collator for sentiment analysis tasks.
@@ -255,6 +269,7 @@ class SentimentDataCollator:
     Handles tokenization and batching of text data with labels.
     """
     
+    # 初始化一些参数
     def __init__(
         self, 
         tokenizer, 
@@ -276,6 +291,7 @@ class SentimentDataCollator:
         self.padding = padding
         self.truncation = truncation
 
+    # TextLabelRecord就包含text和label
     def __call__(self, records: List[TextLabelRecord]) -> Dict[str, torch.Tensor]:
         """
         Process a batch of records.
@@ -321,7 +337,26 @@ class SentimentDataCollator:
         
         # Convert labels to tensor
         labels_tensor = torch.tensor(labels, dtype=torch.long)
-       
+
+        '''
+        输出案例：
+        {
+
+        "input_ids": tensor([
+        [101, 3291, 1962, 8024, 2549, 1920, 102],
+        [101, 2523, 4390, 102,    0,    0,    0],……
+        ]),
+
+        "attention_mask": tensor([
+        [1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 0, 0, 0],……
+        ]),
+
+        "labels": tensor([1, 0,……])  # 假设第一条正向=1，第二条负向=0
+        
+        }
+        '''
+        # tokenizer输出什么就返回什么，相信模型配套的工具。
         return {
             'input_ids': inputs['input_ids'],
             'attention_mask': inputs.get('attention_mask'),

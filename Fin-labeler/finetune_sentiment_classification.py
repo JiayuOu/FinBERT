@@ -67,6 +67,7 @@ class FineTuningConfig:
     # Other settings
     seed: int = DEFAULT_SEED
     
+    # 先检查类的默认值是否正确
     def __post_init__(self):
         """Validate configuration after initialization."""
         if self.num_epochs <= 0:
@@ -80,6 +81,7 @@ class FineTuningConfig:
 class SentimentFinetuner:
     """Professional sentiment analysis fine-tuning framework."""
     
+    # 初始化
     def __init__(self, config: FineTuningConfig):
         """
         Initialize the fine-tuner.
@@ -200,6 +202,7 @@ class SentimentFinetuner:
             seed=self.config.seed
         )
     
+    # 用于监控训练过程，选择最好的权重
     def compute_metrics(self, eval_pred) -> Dict[str, float]:
         """
         Compute evaluation metrics and log results.
@@ -210,12 +213,15 @@ class SentimentFinetuner:
         Returns:
             Dictionary of computed metrics
         """
+        # 也是最原始的结果值，需要自己去构建格式
         predictions, labels = eval_pred
         self.eval_counter += 1
         
         # Convert predictions to class labels (same as original code)
         predictions = torch.argmax(torch.tensor(predictions), dim=1)
         
+        # 精确率P：你认为对的里面真正是对的概率（缺点：不敢乱说“对”）
+        # 召回率R：本来就是对的，你找对的概率（缺点：说多点“对”总能命中）
         # Compute metrics
         accuracy = accuracy_score(labels, predictions)
         precision = precision_score(labels, predictions, average='weighted')
@@ -224,6 +230,7 @@ class SentimentFinetuner:
         
         current_steps = self.eval_counter * self.config.eval_steps
         
+        # 在TrainingArguments需要自定义选哪一个作为最好的模型的标准（metric_for_best_model）
         metrics = {
             'experimentname': self.experiment_name,
             'currentsteps': current_steps,
@@ -302,6 +309,7 @@ def parse_arguments() -> argparse.Namespace:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     
+    # 构建表格
     parser.add_argument(
         '--model_name',
         type=str,
@@ -343,6 +351,7 @@ def parse_arguments() -> argparse.Namespace:
         help='Random seed for reproducibility'
     )
     
+    # 到命令行中取值
     return parser.parse_args()
 
 
@@ -351,6 +360,7 @@ def main():
     args = parse_arguments()
     
     # Create configuration
+    # 提供默认值，但如果args有新的则覆盖
     config = FineTuningConfig()
     
     # Override config with command line arguments

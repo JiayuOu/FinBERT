@@ -16,6 +16,7 @@ from transformers import (
 )
 from transformers.trainer_utils import is_main_process
 
+# 三段代码
 from arguments import DataTrainingArguments, ModelArguments
 from data import DatasetForPretraining, mlmCollator
 from trainer import PreTrainer
@@ -33,6 +34,7 @@ class TrainerCallbackForSaving(TrainerCallback):
 
 def main():
 
+    # 规范传参 by HfArgumentParser
     parser = HfArgumentParser((ModelArguments, DataTrainingArguments, TrainingArguments))
     model_args, data_args, training_args = parser.parse_args_into_dataclasses()
 
@@ -88,6 +90,9 @@ def main():
     else:
         model = BertForMaskedLM.from_pretrained(model_args.model_name_or_path)     #从huggingface加载
     
+    # 现在开始才涉及另外三个类（都是继承官方的父类）：数据分批。
+
+    # 一个批次的数据预处理
     data_collator = mlmCollator(tokenizer)
 
     dataset = DatasetForPretraining(data_args.train_data)
